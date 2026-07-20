@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+build
+.git
+.env
+.env.*
+*.db
+*.db-journal
+data/videos/*
+data/cookies.txt
+npm-debug.log*
+.DS_Store

@@ -1,0 +1,57 @@
+name: dropship-platform
+
+services:
+  # --- Next.js dashboard (public at dropshipping.fengtech.ch/dropshipping) ---
+  dropship-app:
+    build: ./dropship-app
+    container_name: dropship-app          # Caddy routes here: reverse_proxy dropship-app:3000
+    restart: unless-stopped
+    env_file: ./dropship-app/.env
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    expose:
+      - "3000"                            # internal only — never published to the host
+    volumes:
+      - dropship_db:/data                 # SQLite dev.db (symlinked from /app/dev.db)
+      - dropship_media:/app/data          # uploaded images/videos (seeded from image on first run)
+    networks:
+      - edge
+    healthcheck:
+      # root "/" 404s under basePath, so probe the app's real base path
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/dropshipping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  # --- n8n workflow engine (public at n8n.fengtech.ch) ---
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n                   # Caddy routes here: reverse_proxy n8n:5678
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=n8n.fengtech.ch
+      - N8N_PROTOCOL=https
+      - N8N_PORT=5678
+      - WEBHOOK_URL=https://n8n.fengtech.ch/
+      - N8N_EDITOR_BASE_URL=https://n8n.fengtech.ch/
+      - N8N_PROXY_HOPS=1                   # trust the single Caddy hop for correct client IPs
+    expose:
+      - "5678"                            # internal only — never published to the host
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - edge
+    extra_hosts:
+      # lets n8n reach the native higgsfield-bridge-api (PM2 on the host :3456)
+      - "host.docker.internal:host-gateway"
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  dropship_db:
+  dropship_media:
+  n8n_data:

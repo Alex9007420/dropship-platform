@@ -4,8 +4,8 @@ After=network.target
 
 [Service]
 Type=simple
-User=azureuser
-WorkingDirectory=/home/azureuser/dropship-platform/higgsfield-bridge-api
+User=ubuntu
+WorkingDirectory=/srv/apps/dropship-platform/higgsfield-bridge-api
 ExecStart=/usr/bin/node server.js
 Restart=always
 RestartSec=5

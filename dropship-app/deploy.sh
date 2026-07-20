@@ -1,35 +1,25 @@
 #!/usr/bin/env bash
 set -e
 
-APP_DIR="/home/azureuser/dropship-platform/dropship-app"
-PORT=4000
+# dropship-app now runs as a Docker container in the monorepo compose stack
+# (see ../docker-compose.yml). This helper rebuilds and restarts just this service.
+# Public URL: https://dropshipping.fengtech.ch/dropshipping (routed by the /srv Caddy edge).
 
-cd "$APP_DIR"
+COMPOSE_DIR="/srv/apps/dropship-platform"
 
-echo "Building..."
-npm run build
+cd "$COMPOSE_DIR"
+echo "Rebuilding dropship-app container..."
+docker compose up -d --build dropship-app
 
-# Kill all processes on this port
-echo "Stopping existing server..."
-fuser -k 4000/tcp 2>/dev/null || true
-# Wait until port is actually free
-for i in {1..10}; do
-  if ! fuser $PORT/tcp >/dev/null 2>&1; then break; fi
-  sleep 1
-done
-
-echo "Starting server on port $PORT..."
-nohup npm exec next start -- -p "$PORT" > /tmp/dropship-next.log 2>&1 &
-echo "Started with PID $!"
-
-# Wait for it to be ready
-for i in {1..10}; do
-  if curl -s -o /dev/null -w "" "http://localhost:$PORT/dropshipping" 2>/dev/null; then
-    echo "Server is up."
+echo "Waiting for health..."
+for i in {1..30}; do
+  status=$(docker inspect -f '{{.State.Health.Status}}' dropship-app 2>/dev/null || echo "starting")
+  if [ "$status" = "healthy" ]; then
+    echo "dropship-app is healthy."
     exit 0
   fi
-  sleep 1
+  sleep 3
 done
 
-echo "Warning: server did not respond within 10s. Check /tmp/dropship-next.log"
+echo "Warning: container did not report healthy in time. Check: docker logs dropship-app"
 exit 1
