@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Store {
+  id              String           @id @default(cuid())
+  name            String
+  url             String
+  niche           String
+  shopDomain      String?          // myshopify subdomain, e.g. "dp9tcj-t3"
+  shopifyToken    String?
+  status          String           @default("pre-launch") // pre-launch, live, paused
+  // Branding
+  brandColors     String?          // JSON: {primary, secondary, accent, background, text}
+  logoUrl         String?
+  tagline         String?
+  fontHeading     String?
+  fontBody        String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  products            Product[]
+  generatedImages     GeneratedImage[]
+  reviewWidgetConfigs ReviewWidgetConfig[]
+}
+
+model GeneratedImage {
+  id        String   @id @default(cuid())
+  prompt    String
+  model     String   // "dall-e-3" | "gemini-imagen"
+  imageUrl  String
+  category  String   // "product-hero" | "banner" | "lifestyle" | "brand-asset"
+  storeId   String?
+  store     Store?   @relation(fields: [storeId], references: [id])
+  selected  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Product {
+  id             String     @id @default(cuid())
+  name           String
+  niche          String
+  stage          String     @default("research") // research, validated, store-live, creatives-ready, testing, scaling, dead
+  shopifyProductId String?
+  aliexpressUrl    String?
+  cogs           Float?
+  sellPrice      Float?
+  margin         Float?
+  // Scoring (/5 each)
+  scoreTrend     Int?
+  scoreMargin    Int?
+  scoreWow       Int?
+  scoreCompetition Int?
+  scoreShipping  Int?
+  scoreTotal     Int?
+  briefing       String?          // product briefing / description
+  imageUrls      String?          // JSON array of image URLs
+  notes          String?
+  storeId        String?
+  store          Store?     @relation(fields: [storeId], references: [id])
+  competitors     Competitor[]   // many-to-many
+  creatives       Creative[]
+  campaigns       Campaign[]
+  productPageConfig ProductPageConfig?
+  reviews         Review[]
+  sourceVideos    SourceVideo[]
+  clips           Clip[]
+  adCompositions  AdComposition[]
+  voiceovers      Voiceover[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model Creative {
+  id          String   @id @default(cuid())
+  type        String   // video, static
+  fileUrl     String?
+  script      String?
+  hook        String?
+  status      String   @default("draft") // draft, approved, uploaded
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  platform    String   // meta, tiktok
+  campaignId  String?  // external platform ID
+  status      String   @default("draft") // draft, testing, scaling, paused, killed
+  budgetDay   Float?
+  ctr         Float?
+  roas        Float?
+  spend       Float?
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ProductPageConfig {
+  id               String          @id @default(cuid())
+  productId        String          @unique
+  product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  galleryStyle     String          @default("carousel") // carousel | grid | stacked
+  showTrustBadges  Boolean         @default(true)
+  trustBadgeText   String          @default("Free Shipping | 30-Day Returns | Secure Checkout")
+  stickyAddToCart   Boolean         @default(true)
+  showComparePrice Boolean         @default(true)
+  customCss        String?
+  shopifyProductId String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  images           ProductImage[]
+  funnelSections   FunnelSection[]
+}
+
+model ProductImage {
+  id                  String            @id @default(cuid())
+  productPageConfigId String
+  productPageConfig   ProductPageConfig @relation(fields: [productPageConfigId], references: [id], onDelete: Cascade)
+  imageUrl            String
+  altText             String?
+  sortOrder           Int               @default(0)
+  createdAt           DateTime          @default(now())
+}
+
+model FunnelSection {
+  id                  String            @id @default(cuid())
+  productPageConfigId String
+  productPageConfig   ProductPageConfig @relation(fields: [productPageConfigId], references: [id], onDelete: Cascade)
+  title               String?
+  copyText            String            @default("") // HTML copy
+  imageUrl            String?
+  sortOrder           Int               @default(0) // 0, 1, 2
+  sourceImageUrl      String?           // original pasted inspiration image
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  author     String
+  rating     Int      // 1-5
+  title      String?
+  body       String
+  photoUrl   String?
+  verified   Boolean  @default(false)
+  reviewDate DateTime @default(now())
+  createdAt  DateTime @default(now())
+}
+
+model ReviewWidgetConfig {
+  id               String   @id @default(cuid())
+  storeId          String
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  layout           String   @default("list") // list | grid | carousel
+  showPhotos       Boolean  @default(true)
+  showVerified     Boolean  @default(true)
+  showRatingFilter Boolean  @default(true)
+  maxDisplay       Int      @default(10)
+  headerText       String   @default("Customer Reviews")
+  customCss        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+// ── Ad Studio (Phase 3) ─────────────────────────────────────────────
+
+model SourceVideo {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  platform      String   // tiktok | instagram | youtube
+  sourceUrl     String
+  title         String?
+  author        String?
+  durationSec   Float?
+  thumbnailUrl  String?
+  localPath     String?  // e.g. "videos/{productId}/{id}.mp4"
+  status        String   @default("discovered") // discovered | downloading | downloaded | extracting | ready | error
+  errorMessage    String?
+  transcript      String?
+  visualAnalysis  String?  // JSON: { characters, settings, summary }
+  analysisStatus  String?  // analyzing | done | error
+  analysisError   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  clips           Clip[]
+}
+
+model Clip {
+  id              String   @id @default(cuid())
+  sourceVideoId   String
+  sourceVideo     SourceVideo @relation(fields: [sourceVideoId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  localPath       String   // "videos/{productId}/clips/{id}.mp4"
+  thumbnailPath   String?  // "videos/{productId}/clips/{id}_thumb.jpg"
+  startTimeSec    Float
+  endTimeSec      Float
+  durationSec     Float
+  sortOrder       Int      @default(0)
+  label           String?  // hook | demo | cta | testimonial | b-roll
+  favorite        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  adCompositionClips AdCompositionClip[]
+}
+
+model AdComposition {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name          String
+  status        String   @default("draft") // draft | rendering | rendered | error
+  aspectRatio   String   @default("9:16") // 9:16 | 1:1 | 16:9
+  outputPath    String?  // "videos/{productId}/ads/{id}.mp4"
+  durationSec   Float?
+  voiceoverId   String?
+  voiceover     Voiceover? @relation(fields: [voiceoverId], references: [id])
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  clips         AdCompositionClip[]
+}
+
+model AdCompositionClip {
+  id              String        @id @default(cuid())
+  adCompositionId String
+  adComposition   AdComposition @relation(fields: [adCompositionId], references: [id], onDelete: Cascade)
+  clipId          String
+  clip            Clip          @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  sortOrder       Int           @default(0)
+  trimStartSec    Float?
+  trimEndSec      Float?
+  transition      String        @default("cut") // cut | crossfade | fade-black
+}
+
+model Voiceover {
+  id             String          @id @default(cuid())
+  productId      String
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  script         String
+  voiceId        String          // ElevenLabs voice ID
+  voiceName      String?
+  localPath      String?         // "videos/{productId}/voiceovers/{id}.mp3"
+  durationSec    Float?
+  status         String          @default("draft") // draft | generating | ready | error
+  errorMessage   String?
+  createdAt      DateTime        @default(now())
+  adCompositions AdComposition[]
+}
+
+// ── Competitor Intelligence ─────────────────────────────────────
+
+model Competitor {
+  id          String   @id @default(cuid())
+  type        String   // "ad" | "store" | "product"
+  name        String
+  url         String?
+  imageUrls   String?  // JSON array of screenshot/image URLs
+  notes       String?
+
+  // Ad-specific
+  adCopy      String?
+  platform    String?  // "meta" | "tiktok" | "google" | "other"
+  adFormat    String?  // "video" | "static" | "carousel"
+
+  // Product-specific
+  price       Float?
+
+  // Store-specific
+  logoUrl         String?  // auto-scraped store logo
+  scrapedProducts String?  // JSON array of scraped products [{name, url, imageUrl, price}]
+
+  // Link to user's own products (many-to-many)
+  products    Product[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}

@@ -1,0 +1,12 @@
+{
+  "name": "higgsfield-bridge-api",
+  "version": "1.0.0",
+  "description": "Bridge API between n8n and Higgsfield via Claude CLI MCP tools",
+  "scripts": {
+    "start": "node server.js",
+    "dry-run": "DRY_RUN=true node server.js"
+  },
+  "dependencies": {
+    "express": "^5"
+  }
+}

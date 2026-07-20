@@ -1,0 +1,16 @@
+[Unit]
+Description=Higgsfield Bridge API - n8n to Higgsfield MCP bridge
+After=network.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/dropship-platform/higgsfield-bridge-api
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+Environment=PORT=3456
+Environment=DRY_RUN=false
+
+[Install]
+WantedBy=multi-user.target
